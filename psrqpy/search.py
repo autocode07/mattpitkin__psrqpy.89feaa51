@@ -2002,10 +2002,10 @@ class QueryATNF(object):
         DIST = self.catalogue['DIST']
 
         P1I = np.full(self.catalogue_len, np.nan)
-        idx = (np.isfinite(P1) & np.isfinite(P0) & np.isfinite(VTRANS) &
+        idx = (np.isfinite(P1) & np.isfinite(P0) &
                np.isfinite(DIST))
         P1I[idx] = ((P1[idx]/1.0e-15) -
-                    VTRANS[idx]**2 * 1.0e10 * P0[idx] /
+                    VTRANS[idx]**2 /
                     (DIST[idx] * 3.086e6)/2.9979e10) * 1.0e-15
         self.update(P1I, name='P1_I')
 
