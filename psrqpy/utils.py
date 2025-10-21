@@ -1735,7 +1735,7 @@ def fdot_to_pdot(fdot, period=None, frequency=None):
     return pdot
 
 
-def gw_h0_spindown_limit(frequency, fdot, distance, Izz=1e38):
+def gw_h0_spindown_limit(frequency, fdot, distance, Izz=1e+38):
     """
     The gravitational-wave amplutitude at Earth assuming all rotational energy
     loss is radiated via emission from an :math:`l=m=2` mass quadrupole mode,
@@ -1759,41 +1759,33 @@ def gw_h0_spindown_limit(frequency, fdot, distance, Izz=1e38):
     .. [LVC] Abbott et al, *ApJ*, **879**, 28 (2019),
         `arXiv:1902.08507 <https://arxiv.org/abs/1902.08507>`_
     """
-
     from astropy.constants import G, c
-
+    
     # convert values to numpy arrays
     frequencyarr = np.array(frequency).flatten()
     fdotarr = np.array(fdot).flatten()
     distancearr = (np.array(distance).flatten() * aunits.pc * 1e3).to("m").value
-
+    
     assert frequencyarr.dtype == np.float, "Frequencies must be floats"
     assert fdotarr.dtype == np.float, "Frequency derivatives must be floats"
     assert len(frequencyarr) == len(fdotarr) and len(frequencyarr) == len(
         distancearr
     ), "Input arrays must be equal lengths"
-
-    h0ul = np.full(len(frequencyarr), np.nan)
-    # only use negative fdots
+    
+    h0 = np.full(len(frequencyarr), np.nan)
     with np.errstate(invalid="ignore"):
-        idx = (
-            np.isfinite(fdotarr)
-            & np.isfinite(frequencyarr)
-            & np.isfinite(distancearr)
-            & (fdotarr < 0.0)
-        )
-    h0ul[idx] = (
-        np.sqrt(
-            (5.0 * G.value * Izz * np.fabs(fdotarr[idx]))
-            / (2.0 * c.value ** 3 * frequencyarr[idx])
-        )
-        / distancearr[idx]
+        idx = (np.isfinite(fdotarr) & np.isfinite(frequencyarr) & 
+               np.isfinite(distancearr) & (frequencyarr > 0.0) & (distancearr > 0.0))
+    
+    h0[idx] = (1.0 / distancearr[idx]) * np.sqrt(
+        (5.0 / 2.0) * (G.value * Izz / c.value**3) * (np.abs(fdotarr[idx]) / frequencyarr[idx])
     )
-
-    if isinstance(frequency, float):
-        return h0ul[0]
-
-    return h0ul
+    
+    # if inputs were just floats return values rather than arrays
+    if isinstance(frequency, float) and isinstance(fdot, float) and isinstance(distance, float):
+        return h0[0]
+    
+    return h0
 
 
 def gw_luminosity(h0, frequency, distance):
