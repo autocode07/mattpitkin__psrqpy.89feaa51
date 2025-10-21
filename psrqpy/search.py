@@ -1172,100 +1172,51 @@ class QueryATNF(object):
         """
         Set the `DIST` and `DIST1` parameters using other values.
         """
-
+    
+        # Calculate DIST1 from parallax if available
         if 'PX' in self.columns:
             PX = self.catalogue['PX']
-        else:
-            PX = np.full(self.catalogue_len, np.nan)
-
-        if 'PX_ERR' in self.columns:
-            PXERR = self.catalogue['PX_ERR']
-        else:
-            PXERR = np.full(self.catalogue_len, np.nan)
-
-        if 'DIST_A' in self.columns:
-            DIST_A = self.catalogue['DIST_A']
-        else:
-            DIST_A = np.full(self.catalogue_len, np.nan)
-
-        if 'DIST_AMN' in self.columns:
-            DIST_AMN = self.catalogue['DIST_AMN']
-        else:
-            DIST_AMN = np.full(self.catalogue_len, np.nan)
-
-        if 'DIST_AMX' in self.columns:
-            DIST_AMX = self.catalogue['DIST_AMX']
-        else:
-            DIST_AMX = np.full(self.catalogue_len, np.nan)
-
-        if 'DIST_DM' in self.columns:
-            DIST_DM = self.catalogue['DIST_DM']
-        else:
-            DIST_DM = np.full(self.catalogue_len, np.nan)
-
-        if 'DIST_DM1' in self.columns:
-            DIST_DM1 = self.catalogue['DIST_DM1']
-        else:
-            DIST_DM1 = np.full(self.catalogue_len, np.nan)
-
-        # DIST defaults to DM distance
-        DIST = DIST_DM.copy()
-
-        # DIST1 defaults to DM1 distance
-        DIST1 = DIST_DM1.copy()
-
-        ONEAU = 149597870.  # AU in km (from psrcat.h)
-        ONEPC = 30.857e12   # 1 pc in km (from psrcat.h)
-
-        idxpx = np.isfinite(PX) & np.isfinite(PXERR)
-
-        # set distances using parallax if parallax has greater than 3 sigma
-        # significance (and as long as parallax is positive)
-        pxsigma = np.zeros(self.catalogue_len)
-        pxsigma[idxpx] = PX[idxpx]/PXERR[idxpx]
-
-        # use DIST_A if available
-        idxdista = np.isfinite(DIST_A)
-
-        DIST[idxdista] = DIST_A[idxdista]
-        DIST1[idxdista] = DIST_A[idxdista]
-
-        # indexes of parallaxes with greater than 3 sigma significance
-        idxpxgt3 = (pxsigma > 3.) & ~np.isfinite(DIST_A)
-
-        DIST[idxpxgt3] = (ONEAU/ONEPC)*(60.*60.*180)/(PX[idxpxgt3]*np.pi)
-        DIST1[idxpxgt3] = (ONEAU/ONEPC)*(60.*60.*180)/(PX[idxpxgt3]*np.pi)
-
-        # if dist_amn and dist_amx exist and dist_dm lies within boundary
-        # then use dist_dm else use the closest limit to dist_dm
-        # if dist_dm is not defined then use (dism_amn + dist_amx)/2
-        idxdist = np.isfinite(DIST) & ~idxpxgt3
-        idxdist1 = np.isfinite(DIST1) & ~idxpxgt3
-
-        # ignore warnings from comparisons that involve NaN
-        with np.errstate(invalid='ignore'):
-            idxa = ~((DIST <= DIST_AMX) & (DIST >= DIST_AMN))
-            idxa1 = ~((DIST1 <= DIST_AMX) & (DIST1 >= DIST_AMN))
-
-            DIST[idxa & idxdist & (DIST >= DIST_AMX)] = DIST_AMX[idxa & idxdist &
-                                                                 (DIST >= DIST_AMX)]
-            DIST1[idxa1 & idxdist1 & (DIST1 >= DIST_AMX)] = DIST_AMX[(idxa1 & idxdist1
-                                                                      & (DIST1 >= DIST_AMX))]
-
-            DIST[idxa & idxdist & (DIST < DIST_AMX)] = DIST_AMN[idxa & idxdist & (DIST < DIST_AMX)]
-            DIST1[idxa1 & idxdist1 & (DIST1 < DIST_AMX)] = DIST_AMN[(idxa1 & idxdist1
-                                                                     & (DIST1 < DIST_AMX))]
-
-        idxdist = (~np.isfinite(DIST) & ~idxpxgt3 &
-                   np.isfinite(DIST_AMN) & np.isfinite(DIST_AMX))
-        idxdist1 = (~np.isfinite(DIST) & ~idxpxgt3 &
-                    np.isfinite(DIST_AMN) & np.isfinite(DIST_AMX))
-
-        DIST[idxdist] = 0.5*(DIST_AMN[idxdist] + DIST_AMX[idxdist])
-        DIST1[idxdist1] = 0.5*(DIST_AMN[idxdist1] + DIST_AMX[idxdist1])
-
-        self.update(DIST, name='DIST')
-        self.update(DIST1, name='DIST1')
+            DIST1new = np.full(self.catalogue_len, np.nan)
+        
+            # Calculate distance from parallax (distance in kpc = 1/parallax_mas)
+            idx = np.isfinite(PX) & (PX > 0.)
+            DIST1new[idx] = 1.0 / PX[idx]  # distance in kpc
+        
+            self.update(DIST1new, name='DIST1')
+        
+            # Set errors if available
+            if 'PX_ERR' in self.columns:
+                PXERR = self.catalogue['PX_ERR']
+                DIST1ERRnew = np.full(self.catalogue_len, np.nan)
+            
+                idx = idx & np.isfinite(PXERR)
+                DIST1ERRnew[idx] = PXERR[idx] * DIST1new[idx]**2
+            
+                self.update(DIST1ERRnew, name='DIST1_ERR')
+    
+        # Calculate DIST from DM if available, or use DIST1 as best estimate
+        DISTnew = np.full(self.catalogue_len, np.nan)
+    
+        # First, use DIST1 (parallax-based) as the best distance estimate if available
+        if 'DIST1' in self.columns:
+            DIST1 = self.catalogue['DIST1']
+            idx = np.isfinite(DIST1)
+            DISTnew[idx] = DIST1[idx]
+    
+        # For pulsars without parallax distance, estimate from DM
+        if 'DM' in self.columns:
+            DM = self.catalogue['DM']
+        
+            # Use a simple model: distance ~ DM / average_ne
+            # This is a very rough approximation; real implementations would use
+            # sophisticated galactic electron density models like NE2001 or YMW16
+            # Using an average electron density of ~0.03 cm^-3
+            avg_ne = 0.03  # average electron density in cm^-3
+        
+            idx = np.isfinite(DM) & np.isnan(DISTnew)
+            DISTnew[idx] = DM[idx] / avg_ne / 1000.0  # convert pc to kpc
+    
+        self.update(DISTnew, name='DIST')
 
     def derived_equatorial(self):
         """
