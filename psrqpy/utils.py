@@ -807,48 +807,7 @@ def get_msp_catalogue():
 def check_old_references(func):
     @functools.wraps(func)
     def wrapper_check_old_references(*args, **kwargs):
-        # check version
-        try:
-            return func(*args, **kwargs)
-        except Exception as e:
-            if kwargs.get("useads", False):
-                from ads.exceptions import APIResponseError
-
-                if type(e) is APIResponseError:
-                    raise (e)
-
-            warnings.warn(
-                "The way references are stored in the ATNF catalogue has "
-                "changed and 'get_references' will no longer parse the old "
-                "style references. Please update your cached version of the "
-                "ATNF pulsar catalogue with:\n\n"
-                ">>> from psrqpy import QueryATNF\n"
-                ">>> QueryATNF(checkupdate=True)\n\n"
-                "and update any cached references with:\n\n"
-                ">>> from psrqpy import get_references\n"
-                ">>> refs = get_references(updaterefcache=True)"
-            )
-            # get the correct number of expected outputs
-            output = [None]
-            if kwargs.get("useads", False):
-                output.append(None)
-            elif len(args) > 0:
-                if args[0]:
-                    output.append(None)
-
-            if kwargs.get("bibtex", False):
-                output.append(None)
-            elif len(args) == 4:
-                if args[3]:
-                    output.append(None)
-
-            if kwargs.get("showfails", False):
-                output.append(None)
-            elif len(args) == 5:
-                if args[4]:
-                    output.append(None)
-
-            return tuple(output)
+        pass
 
     return wrapper_check_old_references
 
