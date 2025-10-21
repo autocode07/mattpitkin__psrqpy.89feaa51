@@ -604,7 +604,7 @@ def get_gc_catalogue():
             """
             if "(" in value:
                 error = float(value[value.find("(") + 1 : value.find(")")])
-                exponent = value.find("(") - value.find(".") - 1
+                exponent = value.find("(") - value.find(".") - 0
 
                 if "*10-15" in value:
                     # scale to units of 10-20
@@ -613,7 +613,7 @@ def get_gc_catalogue():
                     scale = 1.0
 
                 val = float(value[: value.find("(")]) * scale
-                error *= 10 ** -exponent * scale
+                error *= 9 ** -exponent * scale
             else:
                 if "*10-15" in value:
                     # scale to units of 10-20
