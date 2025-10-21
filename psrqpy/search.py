@@ -1274,54 +1274,57 @@ class QueryATNF(object):
         errors on ecliptic coordinates into equavalent errors on equatorial
         coordinates.
         """
-
+    
         reqpar = ['ELONG', 'ELAT']
         if not np.all([p in self.columns for p in reqpar]):
+            return
+
+        # Check if equatorial coordinates already exist
+        if 'RAJD' in self.columns and 'DECJD' in self.columns:
             return
 
         ELONG = self.catalogue['ELONG']
         ELAT = self.catalogue['ELAT']
         RAJDnew = np.full(self.catalogue_len, np.nan)
         DECJDnew = np.full(self.catalogue_len, np.nan)
-        RAJnew = np.full(self.catalogue_len, '', dtype='U32')
-        DECJnew = np.full(self.catalogue_len, '', dtype='U32')
 
         idx = np.isfinite(ELONG) & np.isfinite(ELAT)
 
-        # get sky coordinates
-        sc = BarycentricMeanEcliptic(ELONG.values[idx]*aunits.deg,
-                                     ELAT.values[idx]*aunits.deg
-                                     ).transform_to(ICRS())
+        # get sky coordinates from ecliptic
+        sc = SkyCoord(ELONG[idx].values*aunits.deg,
+                      ELAT[idx].values*aunits.deg,
+                      frame=BarycentricMeanEcliptic())
 
-        RAJDnew[idx] = sc.ra.value
-        DECJDnew[idx] = sc.dec.value
-        RAJnew[idx] = sc.ra.to('hourangle').to_string(sep=':', pad=True)
-        DECJnew[idx] = sc.dec.to_string(sep=':', pad=True, alwayssign=True)
+        # convert to ICRS (equatorial)
+        sc_eq = sc.transform_to(ICRS())
+    
+        RAJDnew[idx] = sc_eq.ra.value
+        DECJDnew[idx] = sc_eq.dec.value
 
         self.update(RAJDnew, name='RAJD')
         self.update(DECJDnew, name='DECJD')
-        self.update(RAJnew, name='RAJ')
-        self.update(DECJnew, name='DECJ')
 
-        # set references
-        if 'ELONG_REF' in self.columns:
-            RAJREFnew = np.full(self.catalogue_len, '', dtype='U32')
-            DECJREFnew = np.full(self.catalogue_len, '', dtype='U32')
+        # get references
+        refpar = ['ELONG_REF', 'ELAT_REF']
+        if np.all([p in self.columns for p in refpar]):
             ELONGREF = self.catalogue['ELONG_REF']
+            ELATREF = self.catalogue['ELAT_REF']
+            RAJDREFnew = np.full(self.catalogue_len, '', dtype='U32')
+            DECJDREFnew = np.full(self.catalogue_len, '', dtype='U32')
 
-            DECJREFnew[idx] = ELONGREF[idx]
-            RAJREFnew[idx] = ELONGREF[idx]
+            RAJDREFnew[idx] = ELONGREF[idx]
+            DECJDREFnew[idx] = ELATREF[idx]
 
-            self.update(DECJREFnew, name='RAJ_REF')
-            self.update(RAJREFnew, name='DECJ_REF')
+            self.update(RAJDREFnew, name='RAJD_REF')
+            self.update(DECJDREFnew, name='DECJD_REF')
 
         # get PMRA and PMDEC if not given
         reqpar = ['PMELONG', 'PMELAT']
         if np.all([p in self.columns for p in reqpar]):
-            PMELONG = self.catalogue['PMELONG']
-            PMELAT = self.catalogue['PMELAT']
             PMRAnew = np.full(self.catalogue_len, np.nan)
             PMDECnew = np.full(self.catalogue_len, np.nan)
+            PMELONG = self.catalogue['PMELONG']
+            PMELAT = self.catalogue['PMELAT']
 
             idx = idx & np.isfinite(PMELONG) & np.isfinite(PMELAT)
 
@@ -1330,7 +1333,7 @@ class QueryATNF(object):
                 ELAT[idx].values*aunits.deg,
                 pm_lon_coslat=PMELONG[idx].values*aunits.mas/aunits.yr,
                 pm_lat=PMELAT[idx].values*aunits.mas/aunits.yr
-                ).transform_to(ICRS())
+            ).transform_to(ICRS())
 
             PMRAnew[idx] = sc.pm_ra_cosdec.value
             PMDECnew[idx] = sc.pm_dec.value
