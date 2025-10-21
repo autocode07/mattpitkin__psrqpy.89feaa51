@@ -1705,30 +1705,30 @@ def fdot_to_pdot(fdot, period=None, frequency=None):
     Returns:
         :class:`numpy.ndarray`: an array of period derivatives.
     """
-
+    
     if period is None and frequency is None:
         raise ValueError("Either periods or frequencies must be provided")
 
     # convert to numpy arrays
     if period is not None:
-        frequencyarr = 1.0 / np.array(period).flatten()
+        periodarr = np.array(period).flatten()
         fdotarr = np.array(fdot).flatten()
     else:
-        frequencyarr = np.array(frequency).flatten()
+        periodarr = 1.0 / np.array(frequency).flatten()
         fdotarr = np.array(fdot).flatten()
 
-    assert frequencyarr.dtype == np.float, "Frequencies must be floats"
+    assert periodarr.dtype == np.float, "Periods must be floats"
     assert fdotarr.dtype == np.float, "Frequency derivatives must be floats"
-    assert len(frequencyarr) == len(
+    assert len(periodarr) == len(
         fdotarr
-    ), "Frequency and frequency derivative arrays must be equal lengths"
+    ), "Period and frequency derivative arrays must be equal lengths"
 
-    pdot = np.full(len(frequencyarr), np.nan)
+    pdot = np.full(len(periodarr), np.nan)
     with np.errstate(invalid="ignore"):
-        idx = np.isfinite(fdotarr) & np.isfinite(frequencyarr)
-    pdot[idx] = -fdotarr[idx] / frequencyarr[idx] ** 2
+        idx = np.isfinite(fdotarr) & np.isfinite(periodarr)
+    pdot[idx] = -fdotarr[idx] * periodarr[idx] ** 2
 
-    # period derivates were just a float return values rather than arrays
+    # frequency derivates were just a float return values rather than arrays
     if isinstance(fdot, float):
         return pdot[0]
 
